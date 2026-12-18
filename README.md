@@ -1,996 +1,612 @@
 # OrderNexa AI
 
-### Agentic Customer-to-Cash Operations Platform
+### AI-Powered Customer-to-Cash & Voice Automation Platform
 
-> From messy customer requests to verified business transactions.
+> From unstructured customer requests to verified business transactions.
 
-**OrderNexa AI** is a production-style B2B Customer-to-Cash automation platform built to demonstrate how AI can participate safely in real operational workflows.
+OrderNexa AI is a production-style automation platform combining AI document intelligence, backend engineering, REST APIs, ERP integration, workflow orchestration, conversational AI and human-in-the-loop governance.
 
-Instead of allowing an LLM to directly create business transactions, OrderNexa separates probabilistic AI reasoning from deterministic business authority:
+The platform transforms unstructured customer requests into structured business transactions, validates them against authoritative business data, routes exceptions through role-based approvals, executes approved ERP operations, verifies downstream results and maintains a recoverable audit history.
 
-> **AI handles ambiguity. Software handles authority. ERP handles truth. Humans govern consequential exceptions.**
+OrderNexa also integrates a live-tested Vapi voice assistant for order-related interactions and intelligent appointment booking.
 
-The platform converts purchase orders and other unstructured customer requests into structured transactions, validates them against authoritative business data, routes exceptions for human approval, executes approved ERP actions exactly once, verifies downstream results, preserves evidence, and maintains a recoverable transaction history.
+Its fundamental engineering principle is:
 
-OrderNexa is being developed as the flagship AI Automation project for the **NECTELIS Upwork agency portfolio**.
-
----
-
-## Project Status
-
-### Current verified milestone
-
-A complete local Customer-to-Cash transaction has been successfully demonstrated:
-
-```text
-Purchase Order
-      ↓
-Document Intake
-      ↓
-Local AI Extraction
-      ↓
-Source Grounding
-      ↓
-Human Review
-      ↓
-Customer Resolution
-      ↓
-Product / SKU Resolution
-      ↓
-Contract Pricing
-      ↓
-Inventory & Fulfillment
-      ↓
-Credit Validation
-      ↓
-Policy Engine
-      ↓
-Sales + Finance Approval
-      ↓
-Verified Odoo Sales Order
-      ↓
-Verified MinIO Archive
-      ↓
-COMPLETED Transaction
-```
-
-The canonical demonstration transaction reached:
-
-```text
-Transaction: TXN-2026-000036
-Customer PO: PO-88192
-Customer: Northstar Engineering Ltd
-Order value: GBP 13,995
-Risk: HIGH
-Final status: COMPLETED
-```
-
-Verified downstream operations:
-
-```text
-ODOO        CREATE_SALE_ORDER      VERIFIED
-MINIO_LOCAL ARCHIVE_CONFIRMATION   VERIFIED
-```
-
-Verified checkpoints:
-
-```text
-DRAFT_VALIDATED        VERIFIED
-ERP_ORDER_CREATED      VERIFIED
-DOCUMENT_ARCHIVED      VERIFIED
-```
-
-The durable automation worker is also operational with external writes disabled by default.
+> **AI interprets. Deterministic software validates. ERP maintains transactional truth. Humans govern consequential exceptions.**
 
 ---
 
-# Why OrderNexa Exists
+## Project Highlights
 
-Many B2B businesses still process orders through:
+- End-to-end Customer-to-Cash automation.
+- Successfully demonstrated a £13,995 B2B order through verified local ERP execution.
+- Live-tested Vapi conversational voice integration.
+- Internal appointment booking with conflict prevention and idempotency.
+- Five reusable n8n automation workflows.
+- AI-powered document extraction and deterministic source grounding.
+- Role-based business approvals and policy enforcement.
+- Cross-transaction duplicate protection.
+- Persistent automation jobs, failure recovery and reconciliation.
+- ERP, CRM, Microsoft 365 and payment integration adapters.
+- Interactive operations and administration console.
+- 162 passing Python backend tests and 11 passing JavaScript tests in an isolated source review.
 
-- email
+---
+
+## The Problem
+
+Many businesses receive customer orders through disconnected channels such as:
+
+- Emails and document attachments
 - PDF purchase orders
-- spreadsheets
-- phone calls
-- manually entered ERP records
-- disconnected CRM systems
-- human approval chains
+- Excel spreadsheets
+- Phone conversations
+- CRM applications
+- Manual ERP data entry
+- Human approval processes
 
-A conventional LLM workflow can extract text, but real business operations require much more.
+Traditional automation solutions often focus on transferring data between applications.
 
-For example:
+OrderNexa addresses the broader operational challenge: understanding incoming information, verifying its accuracy, applying business policies, managing exceptions, executing authorized transactions and recovering safely from integration failures.
 
-- Is the customer real?
-- Which account should the order belong to?
-- Does a customer product alias map to an actual SKU?
-- Is the requested price contractually valid?
-- Is sufficient inventory available?
-- Which warehouses should fulfill the order?
-- Will the order exceed the customer's credit limit?
-- Who is authorized to approve the exception?
-- Has this exact order already been created?
-- Did the ERP actually persist the sales order?
-- What happens if archival fails after ERP creation?
-- Can the workflow resume without creating another ERP order?
-
-OrderNexa is designed around those operational questions.
+Rather than trusting AI-generated information directly, OrderNexa combines probabilistic AI capabilities with deterministic business logic and authoritative systems of record.
 
 ---
 
-# Core Design Principle
+## System Architecture
 
-OrderNexa deliberately prevents the AI model from becoming the system of record.
+```mermaid
+flowchart TD
+    A["Documents / APIs / n8n"] --> B["FastAPI Intake Gateway"]
+    B --> C["Document Intelligence"]
+    C --> D["Source Grounding & Validation"]
+    D --> E["Customer and SKU Resolution"]
+    E --> F["Pricing, Inventory and Credit"]
+    F --> G{"Policy Decision"}
+    G -->|Requires approval| H["Human Approval Center"]
+    G -->|Authorized| I["ERP Execution"]
+    H -->|Approved| I
+    H -->|Rejected| R["Audited Rejection"]
+    I --> J["Odoo Order Verification"]
+    J --> K["MinIO Verified Archival"]
+    K --> L["Completed Transaction"]
 
-## AI is allowed to
+    V["Vapi Voice Assistant"] --> W["Authenticated Voice APIs"]
+    W --> X["Order Status & Review Requests"]
+    W --> Y["Appointment Booking"]
 
-- interpret messy documents
-- classify intent
-- extract candidate fields
-- recommend customer matches
-- recommend SKU matches
-- summarize evidence
-- explain exceptions
-- generate communication drafts
-- assist with operational analysis
+    N["n8n Workflows"] --> O["Durable Automation Worker"]
+    O --> P["Microsoft 365 / HubSpot / Teams"]
 
-## AI is not allowed to independently
+    B -.-> S[("PostgreSQL Transaction State")]
+    H -.-> S
+    J -.-> S
+    X -.-> S
+    Y -.-> S
+    O -.-> S
 
-- determine executable pricing
-- bypass credit limits
-- modify contract terms
-- invent inventory
-- approve high-risk transactions
-- perform unrestricted ERP writes
-- change payment destinations
-- execute arbitrary code or SQL
+    S --> T["Operations Console & Audit"]
+    J -->|Failure or uncertainty| U["Recovery and Reconciliation"]
+    K -->|Failure| U
+    U --> J
+```
 
-Business-critical authority remains in deterministic services and systems of record.
+FastAPI and PostgreSQL serve as the authoritative transaction-management layer.
+
+n8n provides workflow orchestration and integration transport without bypassing backend business policies.
 
 ---
 
-# Architecture
+## Core Platform Capabilities
 
-```text
-┌──────────────────────────────────────────────────────────┐
-│                       CHANNELS                           │
-│                                                          │
-│ Email │ File Upload │ PDF │ Excel │ Image │ API │ Voice │
-└─────────────────────────────┬────────────────────────────┘
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│                 FASTAPI INTAKE GATEWAY                  │
-│                                                          │
-│ Validation │ Authentication │ Deduplication │ Artifacts  │
-└─────────────────────────────┬────────────────────────────┘
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│                  DOCUMENT INTELLIGENCE                  │
-│                                                          │
-│ Ollama │ Schema Validation │ Source Grounding │ Review   │
-└─────────────────────────────┬────────────────────────────┘
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│                 TRANSACTION DIGITAL TWIN                │
-│                                                          │
-│ PostgreSQL │ Events │ Evidence │ Decisions │ Checkpoints │
-└─────────────────────────────┬────────────────────────────┘
-                              │
-              ┌───────────────┼────────────────┐
-              ▼               ▼                ▼
-       Customer Service   Product Service   Knowledge/RAG
-              │               │                │
-              └───────────────┼────────────────┘
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│              DETERMINISTIC BUSINESS SERVICES            │
-│                                                          │
-│ Pricing │ Inventory │ Fulfillment │ Credit │ Policy      │
-└─────────────────────────────┬────────────────────────────┘
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│                    APPROVAL CENTER                      │
-│                                                          │
-│ Sales Manager │ Finance Manager │ Operations Manager     │
-└─────────────────────────────┬────────────────────────────┘
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│                INTEGRATION COMMAND LAYER                │
-│                                                          │
-│ Odoo │ MinIO │ Microsoft 365 │ HubSpot │ n8n │ Voice    │
-└─────────────────────────────┬────────────────────────────┘
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│              VERIFICATION & RECOVERY                    │
-│                                                          │
-│ Idempotency │ Read-after-write │ Retry │ Recovery        │
-└─────────────────────────────┬────────────────────────────┘
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│                 OPERATIONS CONSOLE                      │
-│                                                          │
-│ Transactions │ Approvals │ Recovery │ Audit │ AI Health  │
-└──────────────────────────────────────────────────────────┘
-```
+### 1. AI Document Intelligence
 
-The custom application owns authoritative transaction state.
+OrderNexa converts unstructured customer documents into structured business transaction data.
 
-**n8n is an orchestration/integration layer, not the source of truth.**
+Capabilities include:
 
----
+- Multi-format document ingestion
+- PDF, spreadsheet and image processing
+- Local LLM inference through Ollama
+- Text and vision model routing
+- Structured output generation
+- Pydantic schema validation
+- Deterministic source grounding
+- Field-level evidence preservation
+- Conflict and ambiguity detection
+- Human review of uncertain extraction
+- Prompt-injection indicators
 
-# Technology Stack
+Model-reported confidence is treated as untrusted metadata.
 
-## Backend
+A high-confidence model response cannot override contradictory source evidence or authoritative business rules.
 
-- Python 3.12
-- FastAPI
-- Pydantic
-- SQLAlchemy
-- Alembic
-- AsyncPG
+### 2. Deterministic Business Validation
 
-## Data
+Extracted transaction data is independently validated against business records.
 
-- PostgreSQL
-- pgvector
-- Redis
-- MinIO / S3-compatible object storage
+The validation pipeline includes:
 
-## AI
+- Customer and account resolution
+- Product and SKU alias resolution
+- Contract pricing validation
+- Inventory availability checks
+- Multi-warehouse fulfillment allocation
+- Credit exposure calculations
+- Risk classification
+- Policy-based exception detection
+- Role-specific approval requirements
 
-- Ollama
-- Qwen 2.5 text model
-- Granite vision model
-- structured Pydantic outputs
-- deterministic source grounding
-- prompt/version tracking
-- evaluation infrastructure
+AI assists with interpretation and recommendations, while executable business decisions remain controlled by deterministic software.
 
-Development currently uses Windows-native Ollama while the application runs inside Docker/WSL.
+### 3. Transaction Digital Twin
 
-## ERP
+Every customer request becomes a durable transaction containing:
 
-- Odoo Community
-- custom `ordernexa_connector`
-- authenticated integration endpoints
-- idempotent command handling
-- read-after-write verification
+- Transaction identity and lifecycle state
+- Original documents and source artifacts
+- Normalized customer requests
+- Customer and product matches
+- Order line items
+- Validation decisions
+- Evidence references
+- Approval history
+- Integration commands
+- External system identifiers
+- Recovery checkpoints
+- Incidents and audit events
 
-## Automation
+This enables traceability throughout the transaction lifecycle.
 
-- n8n Community
-- PostgreSQL-backed durable automation queue
-- dedicated background worker
-- idempotent ingress
-- bounded retry architecture
-- recovery/reconciliation controls
+### 4. Human-in-the-Loop Governance
 
-## Frontend
+The platform implements policy-driven approvals for consequential business actions.
 
-Current implementation:
+Supported governance capabilities include:
 
-- responsive OrderNexa Operations Console
-- served with the application
-- transaction inbox
-- decision inspector
-- approval center
-- recovery center
-- document intake
-- automation queue
-- integration health
-- voice review
-- audit explorer
+- Sales Manager approvals
+- Finance Manager approvals
+- Operations Manager authorization
+- Risk-based approval routing
+- Approval and rejection history
+- Evidence-backed decision inspection
+- Server-side role enforcement
 
-## Infrastructure
+Pricing discrepancies, credit-limit violations and other consequential exceptions cannot be independently overridden by an AI model.
 
-- Docker
-- Docker Compose
-- Ubuntu / WSL2
-- Git / GitHub
+### 5. ERP Integration and Verified Execution
+
+OrderNexa includes a custom Odoo integration connector.
+
+Capabilities include:
+
+- Authenticated ERP API communication
+- Validated sales-order creation
+- Business-level transaction identity
+- Persistent integration commands
+- Idempotent execution
+- Read-after-write verification
+- Uncertain-response reconciliation
+- Verified external record tracking
+
+Repeated requests are handled using stable business identity and integration idempotency keys, reducing the risk of duplicate ERP transactions.
+
+### 6. Recovery and Reliability Engineering
+
+OrderNexa is designed to recover from partial failures without unnecessarily restarting completed operations.
+
+Reliability mechanisms include:
+
+- Persistent automation jobs
+- Bounded retries
+- Failure classification
+- Integration checkpoints
+- Duplicate-event detection
+- Cross-transaction duplicate protection
+- Safe replay
+- Incident management
+- Recovery planning
+- External-state reconciliation
+- Read-before-replay verification
+
+For example, if ERP execution succeeds but document archival fails, the recovery path is designed to preserve the existing ERP order and resume the failed archival operation.
 
 ---
 
-# AI Document Safety
+## Vapi Voice Studio
 
-The document pipeline does not automatically trust model output.
+OrderNexa integrates conversational voice AI with its existing transaction and operations backend through Vapi.
 
-The extraction process is:
+The voice assistant has been personally tested through live voice conversations for order-related interactions and internal appointment booking.
 
-```text
-Original Document
-      ↓
-AI Structured Extraction
-      ↓
-Schema Validation
-      ↓
-Source Grounding
-      ↓
-Conflict Detection
-      ↓
-Risk Flags
-      ↓
-Human Review when necessary
-```
+### Voice Capabilities
 
-Example source-grounding safeguards include:
+- Live conversational voice interactions
+- Order status retrieval
+- Transaction reference recognition and validation
+- Customer request collection
+- Delivery and quantity change requests
+- Callback request handling
+- Human-reviewed operational requests
+- Appointment availability retrieval
+- Confirmed appointment booking
+- Call-event processing
+- Operator-facing voice management
 
-- multiline field parsing
-- PO number verification
-- customer verification
-- currency verification
-- requested-delivery-date verification
-- line-item verification
-- requested-price verification
-- evidence references
-- suspicious customer-domain rejection
-- conflicting duplicate-field detection
-- ambiguous date handling
-- prompt-injection indicators
-- unverified image extraction review gates
-- noncanonical model-confidence handling
+### Backend Integration
 
-A schema-valid model response is **not** automatically considered factually correct.
+The voice assistant communicates with OrderNexa through four authenticated REST API tools:
 
----
+| Tool | Function |
+| --- | --- |
+| `ordernexa_status_lookup` | Retrieves privacy-minimized transaction status |
+| `ordernexa_confirmed_action_request` | Records confirmed operational requests for human review |
+| `ordernexa_reception_availability` | Retrieves available appointment slots |
+| `ordernexa_reception_book` | Confirms and persists an appointment |
 
-# Model Confidence Is Not Authority
+### Voice Reliability and Safety
 
-OrderNexa treats model-reported confidence as untrusted metadata.
+The implementation includes:
 
-For example, a model may return:
+- Authenticated tool requests and webhooks
+- Durable call-event deduplication
+- Provider call-ID validation
+- Transaction reference normalization
+- Explicit confirmation before write operations
+- Appointment conflict prevention
+- PostgreSQL concurrency locking
+- One-booking-per-call enforcement
+- Idempotent booking replay
+- Privacy-minimized order responses
+- Redacted call records
+- Restricted voice-only development gateway
+- Optional consented outbound-call functionality
 
-```json
-{
-  "overall_confidence": 100
-}
-```
+The voice assistant does not independently modify ERP orders, override business policies or grant approvals.
 
-while the schema expects:
+Appointment bookings are persisted in the internal OrderNexa calendar. External calendar synchronization and commercial telephony deployment are separate integration milestones.
 
-```text
-0.0 → 1.0
-```
+Technical documentation:
 
-OrderNexa normalizes the format while preserving the original response and can still force human review.
-
-Likewise, high model confidence cannot override contradictory source evidence.
+- [Vapi Tool Contracts](integrations/vapi/OrderNexa_Vapi_Tool_Contracts.json)
+- [Voice Agent Playbook](integrations/vapi/ORDERNEXA_VOICE_AGENT_PLAYBOOK.md)
+- [Voice Integration Runbook](docs/runbooks/VOICE_STUDIO_LIVE_VALIDATION.md)
 
 ---
 
-# Canonical Demonstration Scenario
+## Workflow Automation and Integrations
 
-The fictional demonstration company is:
+### n8n Automation
 
-```text
-Atlas Industrial Systems
-```
+OrderNexa includes five importable n8n workflow templates:
 
-The customer is:
+| Workflow | Purpose |
+| --- | --- |
+| Manual Synthetic Intake | Demonstrates controlled transaction ingestion and duplicate replay |
+| Authenticated Intake Bridge | Receives external webhook events and forwards validated intake requests |
+| Read-Only KPI Digest | Retrieves operational metrics |
+| Controlled External Sync | Queues authorized external synchronization operations |
+| Approval Notification | Queues approval-context notifications |
 
-```text
-Northstar Engineering Ltd
-```
+The workflows utilize REST APIs, webhooks, HTTP Request nodes and JavaScript logic.
 
-Example purchase order:
+n8n acts as an orchestration layer, while the backend retains ownership of transaction state, policy enforcement and consequential business actions.
 
-```text
-PO Number: PO-88192
+All templates are inactive by default until credentials and execution settings are configured.
 
-40 × XTR-42
-Requested price: GBP 260.00
+See [n8n Workflow Documentation](workflows/n8n/README.md).
 
-15 × BRK-90
-Requested price: GBP 165.00
+### Microsoft 365 Integration
 
-Delivery:
-Manchester, United Kingdom
-
-Requested date:
-30 September 2026
-```
-
-Customer aliases are resolved to authoritative SKUs:
-
-```text
-XTR-42 → XTR-420
-BRK-90 → BRK-090
-```
-
-Authoritative pricing determines:
-
-```text
-XTR-420 = GBP 288.00
-BRK-090 = GBP 165.00
-```
-
-Resulting authoritative order value:
-
-```text
-GBP 13,995
-```
-
-The system detects:
-
-```text
-REQUESTED_PRICE_DIFFERS_FROM_EXECUTABLE_PRICE
-CREDIT_LIMIT_EXCEEDED
-MULTI_WAREHOUSE_FULFILLMENT
-```
-
-The transaction therefore requires authorized Sales and Finance approval before ERP execution.
-
----
-
-# Inventory & Fulfillment
-
-The canonical transaction demonstrates distributed inventory.
-
-Example XTR-420 allocation:
-
-```text
-Manchester Warehouse   20
-London Warehouse       11
-Rotterdam Warehouse     9
-                       --
-                       40
-```
-
-Example BRK-090 allocation:
-
-```text
-Manchester Warehouse   10
-London Warehouse        5
-                       --
-                       15
-```
-
-Inventory availability and fulfillment allocation are deterministic business calculations rather than LLM decisions.
-
----
-
-# Credit & Policy Engine
-
-The demonstration customer has:
-
-```text
-Current exposure:       GBP 88,000
-New order:              GBP 13,995
-Projected exposure:     GBP 101,995
-Credit limit:           GBP 100,000
-```
-
-This triggers a Finance Manager approval.
-
-The pricing discrepancy separately triggers a Sales Manager approval.
-
-Only after all required approvals are recorded can the transaction reach:
-
-```text
-READY
-```
-
----
-
-# Role-Based Approval
-
-OrderNexa currently supports local role-specific operator authorization.
-
-Example roles:
-
-```text
-SALES_MANAGER
-FINANCE_MANAGER
-OPERATIONS_MANAGER
-```
-
-Approval decisions are persisted in the transaction audit history.
-
-A user cannot substitute an Operations Manager credential for a Sales or Finance approval when policy requires those roles.
-
----
-
-# Exactly-Once ERP Execution
-
-ERP writes are treated as integration commands rather than direct controller actions.
-
-Before execution OrderNexa persists:
-
-- transaction ID
-- command action
-- request information
-- idempotency key
-- command status
-
-After the external call, the platform performs read-after-write verification.
-
-The canonical transaction produced:
-
-```text
-Provider: ODOO
-Action: CREATE_SALE_ORDER
-Status: VERIFIED
-External ID: 1
-Attempts: 1
-```
-
-Repeated execution of the same committed command is prevented.
-
-Additional cross-transaction customer-PO duplicate hardening remains part of the reliability roadmap before unattended execution is enabled.
-
----
-
-# Object Storage & Archival
-
-Original documents and generated transaction artifacts are stored in MinIO.
-
-The completed demonstration produced:
-
-```text
-transactions/TXN-2026-000036/confirmation.json
-```
-
-The archive was written and subsequently verified.
-
-Recorded integration result:
-
-```text
-Provider: MINIO_LOCAL
-Action: ARCHIVE_CONFIRMATION
-Status: VERIFIED
-```
-
----
-
-# Transaction Digital Twin
-
-Every request becomes a durable business transaction.
-
-The transaction stores and links information such as:
-
-- source channel
-- customer reference
-- normalized intent
-- customer resolution
-- order lines
-- evidence
-- AI decisions
-- policy decisions
-- approvals
-- integration commands
-- checkpoints
-- incidents
-- external IDs
-- timestamps
-- correlation identifiers
-
-Example lifecycle:
-
-```text
-RECEIVED
-   ↓
-TRIAGED
-   ↓
-EXTRACTED
-   ↓
-CUSTOMER_RESOLUTION
-   ↓
-PRODUCT_RESOLUTION
-   ↓
-PRICING_CHECK
-   ↓
-INVENTORY_CHECK
-   ↓
-CREDIT_CHECK
-   ↓
-APPROVAL_REQUIRED
-   ↓
-READY
-   ↓
-ERP_CREATED
-   ↓
-COMPLETED
-```
-
-Exception states are also supported for recoverable and manual failure scenarios.
-
----
-
-# Audit & Evidence
-
-OrderNexa records business events rather than relying only on application logs.
-
-Example timeline events include:
-
-```text
-TRANSACTION_RECEIVED
-INTENT_CLASSIFIED
-ORDER_SCHEMA_VALIDATED
-CUSTOMER_RESOLUTION_STARTED
-CUSTOMER_RESOLVED
-PRODUCTS_RESOLVED
-PRICING_VALIDATED
-INVENTORY_VALIDATED
-POLICY_APPROVAL_REQUIRED
-ORIGINAL_DOCUMENT_HUMAN_CONFIRMED
-APPROVAL_APPROVED
-ALL_APPROVALS_GRANTED
-ERP_COMMAND_PERSISTED
-ERP_ORDER_VERIFIED
-DOCUMENT_ARCHIVED
-```
-
-This makes it possible to reconstruct why a transaction reached its final state.
-
----
-
-# Recovery Architecture
-
-OrderNexa is designed so a partial integration failure does not restart the entire transaction.
-
-Example:
-
-```text
-Odoo order created successfully
-        ↓
-SharePoint archival fails
-        ↓
-DO NOT recreate Odoo order
-        ↓
-Mark transaction degraded
-        ↓
-Retry/recover only SharePoint
-        ↓
-Continue downstream workflow
-```
-
-The reliability layer includes concepts for:
-
-- checkpoints
-- idempotency
-- bounded retries
-- failure classification
-- reconciliation
-- incident tracking
-- safe replay
-- external-state verification
-
-Full scripted failure-injection coverage is still being expanded.
-
----
-
-# Durable Automation Worker
-
-A dedicated optional worker processes persistent automation jobs.
-
-Current verified worker startup:
-
-```text
-Worker started; external writes: False
-```
-
-External integrations remain disabled by default:
-
-```dotenv
-AUTOMATION_LIVE_WRITES=false
-```
-
-This prevents development/test events from automatically modifying remote systems.
-
----
-
-# n8n Integration
-
-OrderNexa includes importable n8n workflow templates under:
-
-```text
-workflows/n8n/
-```
-
-Current templates include:
-
-```text
-OrderNexa_01_Manual_Synthetic_Intake.json
-OrderNexa_02_Authenticated_Intake_Bridge.json
-OrderNexa_03_Readonly_KPI_Digest.json
-```
-
-The intended relationship is:
-
-```text
-External Trigger
-      ↓
-n8n
-      ↓
-Authenticated OrderNexa Intake
-      ↓
-Persistent Automation Job
-      ↓
-OrderNexa Worker
-      ↓
-Authoritative Transaction Engine
-```
-
-n8n does not bypass business policy or directly control authoritative transaction state.
-
-Live n8n integration verification is the current development milestone.
-
----
-
-# Microsoft 365 Integration
-
-The architecture includes Microsoft Graph support for:
+Implemented Microsoft Graph integration capabilities include:
 
 - Outlook mailbox intake
-- purchase-order attachment retrieval
-- Graph webhook notifications
-- subscription lifecycle
-- SharePoint archival
-- Outlook customer communication
-- Teams notifications / approval context
+- Purchase-order attachment retrieval
+- Webhook notification handling
+- Subscription lifecycle management
+- Delta synchronization
+- SharePoint document archival
+- Archive readback verification
+- Outlook confirmation draft creation
+- Controlled customer email release
+- Microsoft Teams approval-context notifications
 
-Environment placeholders include:
+Live tenant-level acceptance requires authorized Microsoft 365 credentials and permissions.
 
-```dotenv
-GRAPH_TENANT_ID=
-GRAPH_CLIENT_ID=
-GRAPH_CLIENT_SECRET=
-GRAPH_MAILBOX=
-GRAPH_DRIVE_ID=
-GRAPH_CLIENT_STATE=
-GRAPH_SUBSCRIPTION_ID=
-TEAMS_APPROVAL_WEBHOOK_URL=
+### HubSpot CRM Integration
+
+The CRM integration layer supports:
+
+- Contact and company resolution
+- Customer synchronization
+- Contact matching
+- Idempotent record upserts
+- Remote record verification
+- Transaction-linked synchronization jobs
+
+### Stripe Sandbox Integration
+
+The platform includes a guarded Stripe sandbox implementation providing:
+
+- Test-mode checkout session creation
+- Deterministic amount and currency validation
+- Signed webhook verification
+- Payment-event processing
+- Replay protection
+- Persistent payment records
+- Transaction-linked payment reconciliation
+
+Stripe integration contracts are implemented and offline-tested. Live sandbox acceptance remains dependent on configured provider credentials.
+
+---
+
+## Advanced Operations
+
+### Progressive Autonomy
+
+OrderNexa includes a server-side progressive autonomy policy engine for controlling which actions may be performed under specific conditions.
+
+Policies support:
+
+- Configurable autonomy levels
+- Action allowlisting
+- Risk restrictions
+- Transaction value limits
+- Verified evidence requirements
+- Human-requested execution
+- Explicit enablement controls
+
+High-consequence actions such as bypassing credit restrictions or changing payment destinations remain prohibited from autonomous execution.
+
+The policy engine is implemented and regression-tested. Full unattended autonomous execution is not claimed.
+
+### Ask Ops
+
+Ask Ops is a restricted natural-language operations assistant that retrieves information from approved, database-backed queries.
+
+Supported queries include:
+
+- Transaction status and decision evidence
+- Blocked transactions
+- Pending approvals
+- Integration failures
+- Recovery incidents
+- Operational KPIs
+
+The assistant is read-only and cannot execute arbitrary SQL or perform unauthorized business actions.
+
+### Knowledge and AI Quality
+
+The platform includes:
+
+- Controlled knowledge-document ingestion
+- Evidence retrieval
+- Contract evidence inspection
+- Model routing
+- AI inference probes
+- Extraction evaluation utilities
+- Evaluation report infrastructure
+- Generated synthetic evaluation datasets
+
+The included 500-case generated evaluation draft requires human curation before it can be represented as a validated model benchmark.
+
+---
+
+## Verified Business Demonstration
+
+OrderNexa has successfully demonstrated a complete local order-processing workflow using fictional B2B business data.
+
+### Demonstration Scenario
+
+| Property | Value |
+| --- | --- |
+| Company | Atlas Industrial Systems |
+| Customer | Northstar Engineering Ltd |
+| Transaction | TXN-2026-000036 |
+| Customer Purchase Order | PO-88192 |
+| Authoritative Order Value | GBP 13,995 |
+| Risk Classification | HIGH |
+| Final Transaction Status | COMPLETED |
+
+### Business Validation Results
+
+The demonstration identified:
+
+- Customer product aliases requiring SKU resolution
+- Requested-price discrepancies
+- Multi-warehouse fulfillment requirements
+- Customer credit-limit violations
+- Required Sales and Finance approvals
+
+The authoritative projected credit exposure was £101,995 against a £100,000 credit limit.
+
+The transaction proceeded through the appropriate approval workflow before ERP execution.
+
+### Verified Downstream Results
+
+| Integration | Action | Result |
+| --- | --- | --- |
+| Odoo | CREATE_SALE_ORDER | VERIFIED |
+| MinIO | ARCHIVE_CONFIRMATION | VERIFIED |
+
+This documented local demonstration establishes the platform's ability to process an order through AI extraction, deterministic validation, governed approval, ERP execution and verified archival.
+
+---
+
+## Operations Console
+
+OrderNexa includes an interactive operations console for managing transactions and monitoring automation activities.
+
+Available operational surfaces include:
+
+- Operations Overview
+- Transaction Inbox
+- Transaction Detail
+- Decision Inspector
+- Approval Center
+- Exception Workbench
+- Recovery Center
+- Document Intake
+- Human Document Review
+- Automation Queue
+- Integration Health
+- AI Quality Lab
+- Model Routing
+- Policy and Autonomy Management
+- Ask Ops
+- Voice Review
+- Internal Appointment Calendar
+- Call History
+- Audit Explorer
+- Release Readiness
+
+The console retrieves operational data from the backend rather than relying on hardcoded demonstration metrics.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+| --- | --- |
+| Backend | Python, FastAPI, Pydantic, SQLAlchemy, Alembic |
+| API Integration | REST APIs, Webhooks, HTTPX |
+| Frontend | JavaScript, HTML, CSS |
+| Database | PostgreSQL, pgvector |
+| Data Infrastructure | Redis, MinIO |
+| Artificial Intelligence | Ollama, Qwen, Granite Vision |
+| Conversational AI | Vapi |
+| Workflow Automation | n8n |
+| ERP | Odoo Community |
+| CRM | HubSpot |
+| Enterprise Integration | Microsoft Graph, Outlook, SharePoint, Teams |
+| Payment Integration | Stripe Sandbox |
+| Infrastructure | Docker, Docker Compose, Ubuntu, WSL2 |
+| Testing and CI | pytest, Node.js Test Runner, GitHub Actions |
+
+---
+
+## Current Completion Matrix
+
+The following matrix distinguishes implemented capabilities from their current verification status.
+
+| Capability | Implementation | Verification Status |
+| --- | --- | --- |
+| Transaction Digital Twin | ✅ Implemented | Local transaction demonstrated |
+| PostgreSQL state and audit | ✅ Implemented | Local transaction demonstrated |
+| Multi-format document intake | ✅ Implemented | Tested |
+| Ollama document extraction | ✅ Implemented | Local demonstration |
+| Source grounding | ✅ Implemented | Regression-tested |
+| Human document review | ✅ Implemented | Tested |
+| Customer resolution | ✅ Implemented | Local demonstration |
+| SKU alias resolution | ✅ Implemented | Local demonstration |
+| Contract pricing authority | ✅ Implemented | Local demonstration |
+| Inventory allocation | ✅ Implemented | Local demonstration |
+| Credit validation | ✅ Implemented | Local demonstration |
+| Policy engine | ✅ Implemented | Tested |
+| Role-based approvals | ✅ Implemented | Tested |
+| Odoo integration connector | ✅ Implemented | Locally verified |
+| ERP order execution | ✅ Implemented | Locally verified |
+| MinIO document storage | ✅ Implemented | Locally verified |
+| Confirmation archival | ✅ Implemented | Locally verified |
+| Operations dashboard | ✅ Implemented | Console contract-tested |
+| Approval Center | ✅ Implemented | Available in console |
+| Decision Inspector | ✅ Implemented | Available in console |
+| Automation worker | ✅ Implemented | Documented local startup |
+| Persistent automation jobs | ✅ Implemented | Offline-tested |
+| n8n workflow templates | ✅ Implemented | Five validated templates |
+| n8n authenticated intake | ✅ Implemented | API contract-tested |
+| Failure and recovery mechanisms | ✅ Implemented | Regression-tested |
+| Cross-transaction duplicate protection | ✅ Implemented | Regression-tested |
+| Microsoft Graph email intake | ✅ Implemented | Offline contract-tested |
+| SharePoint archival | ✅ Implemented | Offline contract-tested |
+| HubSpot CRM synchronization | ✅ Implemented | Offline contract-tested |
+| Teams notifications | ✅ Implemented | Live-channel acceptance pending |
+| Outlook customer messaging | ✅ Implemented | Offline contract-tested |
+| Vapi Voice Studio | ✅ Implemented | Live-tested by developer |
+| Order-related voice interactions | ✅ Implemented | Live-tested by developer |
+| Appointment booking | ✅ Implemented | Live-tested by developer |
+| Voice event deduplication | ✅ Implemented | Offline-tested |
+| Progressive autonomy policy engine | ✅ Implemented | Regression-tested |
+| Ask Ops | ✅ Implemented | Read-only query layer |
+| Stripe Sandbox | ✅ Implemented | Offline contract-tested |
+| AI Quality Lab | ✅ Implemented | Evaluation infrastructure available |
+| Curated AI benchmark | 🟡 Evaluation remaining | Human labeling required |
+| Commercial telephony deployment | 🟡 Validation remaining | Separate carrier-level acceptance |
+| Production deployment | 🟡 Deployment milestone | Production acceptance remaining |
+
+Core platform functionality is implemented. The remaining milestones primarily concern external-account acceptance, benchmark curation and production deployment rather than the initial implementation of these capabilities.
+
+---
+
+## Testing and Quality Assurance
+
+OrderNexa includes automated testing across its backend, integration contracts and frontend console.
+
+### Latest Isolated Source Review
+
+| Test Suite | Result |
+| --- | --- |
+| Python backend tests | 162 passed |
+| JavaScript console tests | 11 passed |
+| n8n workflow JSON validation | 5 templates validated |
+
+The backend and JavaScript results were obtained during an isolated source review on 18 December 2026.
+
+Regression coverage includes:
+
+- Document extraction and source grounding
+- File upload validation
+- Business rules and approval policies
+- Authorization and request validation
+- ERP replay safety
+- Cross-transaction duplicate protection
+- External-provider API contracts
+- Failure classification and recovery
+- Voice transaction-reference validation
+- Voice webhook authentication
+- Appointment booking safeguards
+- Payment webhook validation
+- AI evaluation dataset integrity
+
+Automated tests validate implementation behavior and provider contracts. They do not independently establish live external-provider performance or production deployment readiness.
+
+Run the complete local quality suite:
+
+```bash
+bash scripts/test-all.sh
 ```
 
-These integrations require an authorized Microsoft 365 tenant and remain disabled until real permissions and external behavior are verified.
-
 ---
 
-# CRM Integration
-
-HubSpot is the planned CRM implementation behind the CRM adapter.
-
-Target behavior includes:
-
-```text
-Resolve / synchronize customer
-        ↓
-Record transaction activity
-        ↓
-Attach resulting order context
-```
-
-Live HubSpot credentials and synchronization are not yet asserted as completed.
-
----
-
-# Voice Transaction Assistant
-
-OrderNexa now includes **optional, opt-in Vapi Voice Studio source code**:
-- server-side Vapi outbound single-call initiation with allowlist/consent checks,
-- authenticated callback intake with durable deduplication and redacted call records,
-- the existing human-reviewed change-request flow,
-- internal demo appointment availability and confirmation with PostgreSQL locking,
-- an operator-facing voice operations workspace and a voice-only development gateway.
-
-**Provider accounts, real calls and end-to-end carrier behavior remain UNVALIDATED**
-until the owner completes the steps in
-[`docs/runbooks/VOICE_STUDIO_LIVE_VALIDATION.md`](docs/runbooks/VOICE_STUDIO_LIVE_VALIDATION.md).
-This upgrade is not a live commercial receptionist deployment and has no
-Google/Outlook Calendar synchronization or paid voice credit included.
-
-The voice channel is intended to:
-
-- retrieve a transaction
-- report permitted order status
-- collect customer requests
-- create a controlled change request
-- route changes for human/business-policy review
-
-The voice assistant is **not** permitted to directly alter an ERP order or approve consequential changes.
-
----
-
-# Evaluation & AI Quality
-
-OrderNexa contains:
-
-- extraction regression tests
-- source-grounding tests
-- adversarial cases
-- policy safety tests
-- structured-output validation
-- local Ollama evaluation utilities
-- evaluation result infrastructure
-- generated synthetic evaluation data
-
-A generated dataset of approximately 500 examples is included as:
-
-```text
-UNCURATED / REQUIRES HUMAN REVIEW
-```
-
-It must not be represented as a completed benchmark until examples are independently reviewed and labeled.
-
-Current architecture distinguishes:
-
-```text
-RAW MODEL ACCURACY
-        vs
-SOURCE-GROUNDED PIPELINE ACCURACY
-```
-
-This prevents deterministic corrections from being incorrectly counted as model intelligence.
-
----
-
-# Security Principles
-
-OrderNexa is designed around several safety rules:
-
-- secrets remain outside source control
-- `.env` is excluded from Git
-- role-based authorization
-- restricted integration commands
-- server-side business-policy enforcement
-- AI outputs are validated before use
-- external documents are treated as untrusted input
-- prompt-injection defenses
-- no arbitrary LLM-generated API calls
-- no arbitrary LLM-generated SQL execution
-- no AI-authoritative pricing
-- no automatic credit override
-- human approval for consequential exceptions
-- explicit external-write switch
-- audit logging
-- idempotency keys
-- read-after-write verification
-
----
-
-# Operations Console
-
-Local console:
-
-```text
-http://localhost:8000/console/
-```
-
-Current screens include:
-
-### Operations Overview
-
-Business-level metrics including:
-
-- transaction volume
-- order value
-- approvals
-- blocked revenue
-- verified ERP orders
-- completed transactions
-- incidents
-- recorded AI decisions
-
-### Transaction Inbox
-
-Search and filter transactions by:
-
-- transaction ID
-- purchase-order reference
-- state
-
-### Decision Inspector
-
-Displays:
-
-- policy outcome
-- source-derived evidence
-- customer resolution
-- product resolution
-- contract pricing
-- fulfillment evidence
-- credit position
-- audit timeline
-- checkpoints
-- permitted next operation
-
-### Approval Center
-
-Role-aware:
-
-- approve
-- reject
-- inspect evidence
-- future Teams notification
-
-### Recovery Center
-
-For failed or degraded operations requiring safe recovery.
-
-### Document Intake
-
-Supports:
-
-- upload
-- extraction
-- artifact status
-- human review
-- transaction creation
-
-### Integrations & AI
-
-Displays integration and model health.
-
-### Automation Queue
-
-Displays:
-
-- integration readiness
-- persistent jobs
-- external-sync controls
-
-### Voice Review
-
-Human review for voice-originated change requests.
-
-### Audit Explorer
-
-Searchable operational history.
-
----
-
-# Repository Structure
-
-The repository broadly follows this structure:
+## Repository Structure
 
 ```text
 ordernexa-ai/
-│
 ├── apps/
-│   ├── api/
-│   │   ├── app/
-│   │   │   ├── api/
-│   │   │   ├── automation/
-│   │   │   ├── core/
-│   │   │   ├── db/
-│   │   │   ├── models/
-│   │   │   ├── schemas/
-│   │   │   └── services/
-│   │   ├── alembic/
-│   │   ├── tests/
-│   │   └── tools/
-│   │
-│   └── ...
-│
+│   └── api/
+│       ├── app/
+│       │   ├── api/
+│       │   ├── automation/
+│       │   ├── console/
+│       │   ├── core/
+│       │   ├── db/
+│       │   ├── integrations/
+│       │   ├── models/
+│       │   ├── schemas/
+│       │   ├── services/
+│       │   └── voice/
+│       ├── alembic/
+│       ├── tests/
+│       └── tests-js/
+├── database/
+├── docs/
 ├── evals/
-│   ├── datasets/
-│   └── runners/
-│
 ├── infra/
-│   ├── docker/
-│   └── scripts/
-│
 ├── integrations/
-│
 ├── sample-data/
-│   └── purchase-orders/
-│
+├── scripts/
 ├── workflows/
 │   └── n8n/
-│
-├── docs/
-│   ├── architecture/
-│   ├── adr/
-│   ├── demo/
-│   ├── runbooks/
-│   └── security/
-│
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
@@ -998,54 +614,40 @@ ordernexa-ai/
 
 ---
 
-# Local Development Requirements
+## Getting Started
 
-Recommended environment:
+### Prerequisites
 
-```text
-Windows 10/11
-WSL2
-Ubuntu 24.04
-Docker Desktop
-Docker Compose
-Python 3.12
-Git
-Windows-native Ollama
-```
+- Docker and Docker Compose
+- Git
+- Python 3.12
+- Ollama for local AI inference
+- Authorized provider credentials for optional external integrations
 
-The current development machine uses an 8 GB system, so services are intentionally started selectively to reduce memory pressure.
-
----
-
-# Quick Start
-
-Clone the repository:
+### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/ordernexa-ai.git
+git clone https://github.com/MukhtarHassan1/ordernexa-ai.git
 cd ordernexa-ai
 ```
 
-Create your local environment configuration:
+### 2. Configure the Environment
+
+For a fresh installation:
 
 ```bash
 cp .env.example .env
 ```
 
-Populate local secrets and configuration values.
+Configure local application, database, storage and operator credentials.
 
-Never commit `.env`.
+Never overwrite an existing configured environment file or commit private credentials.
 
-Validate Compose:
+### 3. Start Core Services
 
 ```bash
-export COMPOSE_FILE=docker-compose.yml
 docker compose config --quiet
-```
 
-Start the core services:
-
-```bash
 docker compose up -d \
   postgres \
   redis \
@@ -1054,376 +656,81 @@ docker compose up -d \
   api
 ```
 
-Apply migrations:
+Apply database migrations:
 
 ```bash
 docker compose exec -T api alembic upgrade head
 ```
 
-Verify API readiness:
+Verify application readiness:
 
 ```bash
-curl -sS \
-  http://127.0.0.1:8000/api/v1/health/ready
+curl -fsS http://localhost:8000/api/v1/health/ready
 ```
 
-Open:
+### 4. Access the Application
 
-```text
-http://localhost:8000/console/
-```
+| Service | Local URL |
+| --- | --- |
+| Operations Console | http://localhost:8000/console/ |
+| FastAPI Documentation | http://localhost:8000/docs |
+| n8n | http://localhost:5678 |
+| Odoo | http://localhost:8069 |
 
----
+The n8n and Odoo services must be started separately when required.
 
-# Local Ollama
-
-OrderNexa currently uses Windows-native Ollama from the Docker API container:
-
-```dotenv
-AI_PROVIDER=ollama
-OLLAMA_BASE_URL=http://host.docker.internal:11434
-
-OLLAMA_TEXT_MODEL=qwen2.5:1.5b
-OLLAMA_VISION_MODEL=granite3.2-vision:2b
-```
-
-The provider layer keeps model access separate from business logic so additional AI providers can be integrated later.
-
----
-
-# Start Automation Worker
-
-Enable:
-
-```dotenv
-AUTOMATION_WORKER_ENABLED=true
-AUTOMATION_LIVE_WRITES=false
-```
-
-Build:
+### 5. Start Optional Integrations
 
 ```bash
-docker compose \
-  --profile automation \
-  build automation-worker
-```
-
-Start:
-
-```bash
-docker compose \
-  --profile automation \
-  up -d automation-worker
-```
-
-Check:
-
-```bash
-docker compose \
-  --profile automation \
-  logs --tail=50 automation-worker
-```
-
----
-
-# Start n8n
-
-```bash
+# n8n automation
 docker compose up -d n8n-db n8n
-```
 
-Open:
-
-```text
-http://localhost:5678
-```
-
-Import the supplied workflow templates from:
-
-```text
-workflows/n8n/
-```
-
----
-
-# Start Odoo
-
-Odoo can be started only when ERP functionality is required:
-
-```bash
+# Odoo ERP
 docker compose up -d odoo-db odoo
 ```
 
-Open:
-
-```text
-http://localhost:8069
-```
-
-The current demonstration database is:
-
-```text
-atlas_industrial
-```
-
-The custom OrderNexa connector provides authenticated ERP integration endpoints.
-
----
-
-# Tests
-
-Install development requirements if necessary:
+For the optional automation worker:
 
 ```bash
-docker compose exec -T api \
-  python -m pip install -r requirements-dev.txt
+docker compose --profile automation up -d automation-worker
 ```
 
-Run the backend test suite:
+Enable and configure the worker through your private environment configuration.
 
-```bash
-docker compose exec -T api \
-  python -m pytest -q tests
-```
-
-At the current milestone the project has passed:
-
-```text
-89 backend tests
-```
-
-plus frontend/JavaScript contract checks during the release build.
-
-External Microsoft, HubSpot, n8n, Vapi and other live-provider behavior must be independently tested after their credentials are configured.
+Refer to the dedicated integration runbooks for Vapi, Ollama, Microsoft Graph, CRM and payment-provider configuration.
 
 ---
 
-# Environment Safety
+## Security and Engineering Principles
 
-The following must never be committed:
+OrderNexa follows defensive engineering principles:
 
-```text
-.env
-API keys
-client secrets
-operator keys
-database passwords
-OAuth secrets
-Twilio auth tokens
-Vapi credentials
-Stripe secrets
-private access tokens
-```
+- Secrets remain outside source control.
+- External documents and AI outputs are treated as untrusted input.
+- Business decisions are enforced server-side.
+- Integration endpoints require appropriate authentication.
+- Consequential exceptions require authorized human approval.
+- External writes are explicitly controlled.
+- Duplicate events are handled using stable identities.
+- External execution results are independently verified.
+- Uncertain writes require reconciliation before replay.
+- Sensitive voice records are minimized and redacted.
+- Autonomous actions are constrained by explicit policy.
 
-`.env.example` should contain variable names and safe placeholders only.
-
----
-
-# Current Completion Matrix
-
-| Capability | Status |
-|---|---|
-| Transaction Digital Twin | ✅ Implemented |
-| PostgreSQL state and audit | ✅ Implemented |
-| Multi-format local document intake | ✅ Implemented |
-| Ollama extraction | ✅ Implemented |
-| Source grounding | ✅ Implemented |
-| Human document review | ✅ Implemented |
-| Customer resolution | ✅ Implemented |
-| SKU alias resolution | ✅ Implemented |
-| Contract pricing authority | ✅ Implemented |
-| Inventory allocation | ✅ Implemented |
-| Credit validation | ✅ Implemented |
-| Policy engine | ✅ Implemented |
-| Role-based approvals | ✅ Implemented |
-| Odoo connector | ✅ Implemented |
-| Verified Odoo execution | ✅ Live local verification completed |
-| MinIO document storage | ✅ Implemented |
-| Verified confirmation archive | ✅ Live local verification completed |
-| Operations dashboard | ✅ Implemented |
-| Approval Center | ✅ Implemented |
-| Decision Inspector | ✅ Implemented |
-| Automation worker | ✅ Running |
-| Persistent automation jobs | ✅ Implemented |
-| n8n workflow templates | ✅ Included |
-| n8n live intake test | 🚧 Current milestone |
-| Failure/recovery hardening | 🚧 In progress |
-| Cross-transaction duplicate protection | 🚧 Hardening required |
-| Microsoft Graph email intake | 🚧 Integration pending |
-| SharePoint live archive | 🚧 Integration pending |
-| HubSpot live sync | 🚧 Integration pending |
-| Teams live integration | 🚧 Integration pending |
-| Outlook live customer messaging | 🚧 Integration pending |
-| Vapi Voice Studio code and offline tests | ✅ Implemented; live provider validation pending |
-| Vapi/Twilio live voice assistant | 🚧 Owner account/phone testing still required |
-| AI Quality Lab full benchmark | 🚧 Dataset/evaluation work remaining |
-| Progressive autonomy | 🚧 Planned V1.5 |
-| Ask Ops AI | 🚧 Planned V1.5 |
-| Stripe sandbox | 🚧 Planned V1.5 |
-| Production deployment | 🚧 Final release stage |
+OrderNexa is a production-style portfolio system demonstrating applied automation and integration engineering. Commercial deployment, production security certification and enterprise service-level guarantees are outside its currently verified scope.
 
 ---
 
-# Roadmap
+## About the Developer
 
-## Phase 1 — Product Foundation
+Developed independently by **Syed Mukhtar Ul Hassan**, a Software Engineering graduate focused on AI engineering, intelligent automation, backend systems and API integration.
 
-- architecture
-- environment
-- Docker infrastructure
-- data model
-- security principles
+OrderNexa AI demonstrates how artificial intelligence can be integrated into practical business operations through reliable software engineering, deterministic business validation and governed automation.
 
-**Status: completed**
-
-## Phase 2 — Transaction Core
-
-- transaction lifecycle
-- digital twin
-- events
-- evidence
-- checkpoints
-
-**Status: completed**
-
-## Phase 3 — Document Intelligence
-
-- document ingestion
-- Ollama extraction
-- schema validation
-- source grounding
-- human review
-
-**Status: completed for local demonstration**
-
-## Phase 4 — Business Validation
-
-- customer resolution
-- SKU resolution
-- pricing
-- inventory
-- credit
-- policy
-
-**Status: completed**
-
-## Phase 5 — Approvals & ERP
-
-- role-specific approvals
-- Odoo commands
-- idempotency
-- verification
-
-**Status: completed for verified local transaction**
-
-## Phase 6 — Automation & Integrations
-
-- durable worker
-- n8n
-- Microsoft Graph
-- SharePoint
-- HubSpot
-- Teams
-- Outlook
-
-**Status: in progress**
-
-## Phase 7 — Reliability & Recovery
-
-- failure injection
-- retry classification
-- safe replay
-- duplicate protection
-- reconciliation
-
-**Status: in progress**
-
-## Phase 8 — AI Quality & Security
-
-- curated evaluation dataset
-- regression gates
-- adversarial tests
-- shadow mode
-- security hardening
-
-**Status: in progress**
-
-## Phase 9 — Voice & Advanced Operations
-
-- Vapi
-- Twilio
-- change requests
-- Ask Ops AI
-- progressive autonomy
-- Stripe sandbox
-
-**Status: planned after core V1 integrations**
-
-## Phase 10 — Portfolio Release
-
-- final UI polish
-- architecture diagrams
-- screenshots
-- benchmark report
-- deployment documentation
-- 4–6 minute demonstration
-- Upwork case study
-
-**Status: pending final integration completion**
+[GitHub Profile](https://github.com/MukhtarHassan1)
 
 ---
 
-# Important Scope Statement
+## License
 
-OrderNexa is intentionally being developed as a **production-style portfolio system**, not represented as a production-certified commercial platform.
-
-The current repository demonstrates substantial working local functionality, including a successfully completed Customer-to-Cash transaction.
-
-The following are **not yet claimed as live-complete**:
-
-- Microsoft 365 production integration
-- HubSpot production integration
-- Vapi/Twilio production voice calls
-- Stripe payments
-- autonomous L4 ERP execution
-- fully curated 500-case model benchmark
-- production OAuth/OIDC
-- multi-tenant production deployment
-- production SLA or compliance certification
-
-These capabilities will only be marked completed after actual integration and verification.
-
----
-
-# Portfolio Goal
-
-OrderNexa is intended to demonstrate capabilities relevant to higher-value AI Automation and Systems Integration projects:
-
-- AI + backend engineering
-- document intelligence
-- deterministic business rules
-- ERP integration
-- CRM integration
-- Microsoft 365 integration
-- workflow automation
-- human-in-the-loop governance
-- API development
-- database architecture
-- AI safety
-- idempotency
-- failure recovery
-- observability
-- testing
-- containerized deployment
-
-The goal is not to demonstrate the largest number of AI agents.
-
-The goal is to demonstrate that AI can be engineered responsibly into a real transactional business workflow.
-
----
-
-## OrderNexa AI
-
-**From messy customer requests to verified business transactions.**
-
-Built as the NECTELIS flagship Customer-to-Cash AI Automation project.
+See the [LICENSE](LICENSE) file for applicable usage terms.
