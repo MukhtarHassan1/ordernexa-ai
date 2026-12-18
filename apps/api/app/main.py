@@ -25,6 +25,7 @@ from app.api.routes.transactions import (
 )
 from app.api.routes.automation import router as automation_router
 from app.api.routes.payments import router as payments_router
+from app.api.routes.voice_studio import router as voice_studio_router
 from app.core.config import settings
 from app.core.middleware import RequestSafetyMiddleware, ProductionIdentityBoundaryMiddleware
 
@@ -109,3 +110,4 @@ app.include_router(knowledge_router, prefix="/api/v1")
 
 app.include_router(automation_router, prefix="/api/v1")
 app.include_router(payments_router, prefix="/api/v1")
+app.include_router(voice_studio_router, prefix="/api/v1")

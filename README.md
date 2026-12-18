@@ -772,7 +772,18 @@ Live HubSpot credentials and synchronization are not yet asserted as completed.
 
 # Voice Transaction Assistant
 
-OrderNexa includes guarded backend capabilities for future Vapi/Twilio integration.
+OrderNexa now includes **optional, opt-in Vapi Voice Studio source code**:
+- server-side Vapi outbound single-call initiation with allowlist/consent checks,
+- authenticated callback intake with durable deduplication and redacted call records,
+- the existing human-reviewed change-request flow,
+- internal demo appointment availability and confirmation with PostgreSQL locking,
+- an operator-facing voice operations workspace and a voice-only development gateway.
+
+**Provider accounts, real calls and end-to-end carrier behavior remain UNVALIDATED**
+until the owner completes the steps in
+[`docs/runbooks/VOICE_STUDIO_LIVE_VALIDATION.md`](docs/runbooks/VOICE_STUDIO_LIVE_VALIDATION.md).
+This upgrade is not a live commercial receptionist deployment and has no
+Google/Outlook Calendar synchronization or paid voice credit included.
 
 The voice channel is intended to:
 
@@ -1243,7 +1254,8 @@ private access tokens
 | HubSpot live sync | 🚧 Integration pending |
 | Teams live integration | 🚧 Integration pending |
 | Outlook live customer messaging | 🚧 Integration pending |
-| Vapi/Twilio live voice assistant | 🚧 Integration pending |
+| Vapi Voice Studio code and offline tests | ✅ Implemented; live provider validation pending |
+| Vapi/Twilio live voice assistant | 🚧 Owner account/phone testing still required |
 | AI Quality Lab full benchmark | 🚧 Dataset/evaluation work remaining |
 | Progressive autonomy | 🚧 Planned V1.5 |
 | Ask Ops AI | 🚧 Planned V1.5 |

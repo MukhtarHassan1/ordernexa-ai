@@ -38,7 +38,43 @@
   async function voice() {
     const data = await api('/automation/voice/requests');
     el('voice-requests').innerHTML = !data.items.length ? '<div class="panel">No voice change requests recorded.</div>' :
-      data.items.map(x => `<div class="card"><div class="card-head"><strong>${html(x.request_type)}</strong>${badge(x.status)}</div><small>Request ${html(x.id)} · ${fmtTime(x.created_at)}</small><p>${html(x.request_note)}</p><small>Internal transaction: ${html(x.transaction_id)}</small><div class="button-row">${x.status === 'PENDING_VERIFICATION' ? `<button class="button secondary" data-voice-decision="ACKNOWLEDGED" data-voice-id="${html(x.id)}">Acknowledge after caller verification</button><button class="button secondary" data-voice-decision="DECLINED" data-voice-id="${html(x.id)}">Decline</button>` : ''}</div></div>`).join('');
+      data.items.map(x => `<div class="card"><div class="card-head"><strong>${html(x.request_type)}</strong>${badge(x.status)}</div><small>Request ${html(x.id)} · ${fmtTime(x.created_at)}</small><p>${html(x.request_note)}</p><small>Transaction: ${html(x.transaction_public_id||'Unresolved')} · Internal ID ${html(x.transaction_id)}</small><div class="button-row">${x.status === 'PENDING_VERIFICATION' ? `<button class="button secondary" data-voice-decision="ACKNOWLEDGED" data-voice-id="${html(x.id)}">Acknowledge after caller verification</button><button class="button secondary" data-voice-decision="DECLINED" data-voice-id="${html(x.id)}">Decline</button>` : ''}</div></div>`).join('');
+  }
+  async function voiceStudio() {
+    const [ready, calls, slots] = await Promise.all([
+      api('/voice/studio/readiness'), api('/voice/studio/calls'), api('/voice/studio/slots')
+    ]);
+    el('voice-readiness').innerHTML = [
+      ['Webhook secret',ready.voice_secret_configured],['Vapi API key',ready.vapi_key_configured],
+      ['Saved assistant',ready.assistant_configured],['Imported outbound number',ready.imported_outbound_number_configured],
+      ['Outbound explicitly enabled',ready.outbound_enabled],['Receptionist booking enabled',ready.appointments_enabled]
+    ].map(([k,v])=>`<div class="list-row"><strong>${html(k)}</strong>${readyFn(v)}</div>`).join('') +
+      `<p class="muted">Allowlisted test recipients: ${html(ready.allowlisted_recipients)} · Live provider testing must be confirmed separately.</p>`;
+    el('voice-call-history').innerHTML = calls.items.length ? calls.items.map(c=>
+      `<div class="list-row"><div><strong>${html(c.direction)} · ${html(c.status)}</strong><small>${html(c.transaction_public_id||'No transaction')} · ${html(c.provider_call_id||'Provider response pending')} · ****${html(c.destination_last4||'')}</small><small>${html(c.outcome||c.last_error||'No verified call outcome yet')}</small></div></div>`).join('') : '<p>No provider calls recorded.</p>';
+    el('voice-slots').innerHTML = slots.items.length ? slots.items.map(a=>
+      `<div class="list-row"><div><strong>${html(new Date(a.start_at).toLocaleString())}</strong><small>${html(a.service_name)} · ${html(a.duration_minutes)} min · ${html(a.status)}</small>${a.caller_alias?`<small>${html(a.caller_alias)} · phone ending ${html(a.caller_phone_last4)}</small>`:''}</div></div>`).join('') : '<p>No appointments configured yet.</p>';
+  }
+  // Keep compatibility with the existing boolean readiness badge helper.
+  function readyFn(value){return value?'<span class="tag success">READY</span>':'<span class="tag warn">OFF</span>'}
+  async function createVoiceSlot(ev){
+    ev.preventDefault();
+    const start=el('voice-slot-start').value;
+    if(!start)return notify('Choose an appointment time.',true);
+    await api('/voice/studio/slots',{method:'POST',body:{start_at:new Date(start).toISOString(),duration_minutes:Number(el('voice-slot-duration').value),service_name:el('voice-slot-name').value.trim()}});
+    notify('Internal appointment slot saved.');await voiceStudio();
+  }
+  async function placeVoiceCall(ev){
+    ev.preventDefault();
+    const number=el('voice-destination').value.trim();
+    if(!el('voice-call-consent').checked)return notify('You must have explicit test-recipient consent.',true);
+    if(!window.confirm(`Initiate one REAL potentially billable Vapi call to ${number}?
+Ensure the number is allowlisted and you have credit.`))return;
+    const ref=el('voice-transaction').value.trim();
+    const key='ordernexa-manual-'+crypto.randomUUID();
+    const result=await api('/voice/studio/outbound',{method:'POST',body:{request_key:key,destination:number,transaction_public_id:ref||null,consent_confirmed:true},timeout:35000});
+    const resultEl=el('voice-call-result'); resultEl.hidden=false; resultEl.textContent=JSON.stringify(result,null,2);
+    notify('Provider request processed. This does not prove the call connected.');await voiceStudio();
   }
   async function audit() {
     const id = el('audit-public-id').value.trim();
@@ -111,12 +147,15 @@
       if (!getKey()) return notify('Configure authorized operator access to inspect automation and audit records.', true);
       if (section === 'automation') await Promise.all([configuration(), jobs()]);
       if (section === 'health') await evaluationReports();
-      if (section === 'voice') await voice();
+      if (section === 'voice') await Promise.all([voice(), voiceStudio()]);
       if (section === 'audit') {
         if (!el('audit-public-id').value && lastTransactionId) el('audit-public-id').value = lastTransactionId;
       }
     } catch (err) {notify(err.message, true)}
   }};
+  el('voice-slot-form').addEventListener('submit', ev=>createVoiceSlot(ev).catch(err=>notify(err.message,true)));
+  el('voice-call-form').addEventListener('submit', ev=>placeVoiceCall(ev).catch(err=>notify(err.message,true)));
+  el('voice-refresh').addEventListener('click',()=>voiceStudio().catch(err=>notify(err.message,true)));
   el('external-sync-form').addEventListener('submit', ev => queue(ev).catch(err => notify(err.message, true)));
   el('jobs-refresh').addEventListener('click', () => jobs().catch(err => notify(err.message, true)));
   el('audit-load').addEventListener('click', () => audit().catch(err => notify(err.message, true)));

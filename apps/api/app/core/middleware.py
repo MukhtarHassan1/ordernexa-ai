@@ -78,7 +78,7 @@ class RequestSafetyMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         is_webhook = any(fragment in path for fragment in (
             "/automation/graph/notifications", "/automation/graph/lifecycle",
-            "/automation/n8n/intake", "/automation/voice/",
+            "/automation/n8n/intake", "/automation/voice/", "/voice/studio/",
         ))
         limit = settings.webhook_rate_limit_requests_per_minute if is_webhook else settings.rate_limit_requests_per_minute
         client = request.client.host if request.client else "unknown"
@@ -140,6 +140,10 @@ class ProductionIdentityBoundaryMiddleware(BaseHTTPMiddleware):
         "/api/v1/automation/n8n/intake",
         "/api/v1/automation/voice/status/",
         "/api/v1/automation/voice/change-request",
+        "/api/v1/voice/studio/vapi/events",
+        "/api/v1/voice/studio/availability",
+        "/api/v1/voice/studio/book",
+        "/api/v1/voice/studio/action-request",
         "/api/v1/payments/stripe/webhook",
     )
 

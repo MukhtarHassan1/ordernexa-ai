@@ -98,6 +98,13 @@ class Settings(BaseSettings):
     hubspot_access_token: str = ""
     teams_approval_webhook_url: str = ""
     voice_server_secret: str = ""
+    # Optional and OFF until accounts, permitted test numbers and webhook authentication exist.
+    vapi_api_key: str = ""
+    vapi_assistant_id: str = ""
+    vapi_phone_number_id: str = ""  # Imported outbound-capable number, not a free Vapi number.
+    voice_outbound_enabled: bool = False
+    voice_outbound_allowlist: str = ""  # comma-separated E.164 consented test recipients
+    voice_appointments_enabled: bool = False
     customer_email_enabled: bool = False
 
     # Identity. In development, auto uses local role keys. Outside development,

@@ -61,3 +61,5 @@ __all__ = [
     "VoiceChangeRequest",
 ]
 from app.models.automation import AutomationJob, VoiceChangeRequest
+
+from app.models.voice_studio import VoiceCall, VoiceEvent, VoiceSlot

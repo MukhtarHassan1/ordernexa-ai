@@ -1,52 +1,64 @@
 {
-  "version": "2026-10-04",
-  "notice": "Reference API Request contracts only. Credentials and live Vapi/Twilio delivery are deployment concerns; this file contains no secret values.",
+  "version": "2026-11-12",
+  "notice": "Reference contracts for MANUAL configuration in the Vapi dashboard. No credentials, assistant or Vapi tools are provisioned by this file. Keep an authenticated, restricted voice-only HTTPS gateway.",
+  "vapi_tool_type": "apiRequest",
+  "credential_strategy": "Use a reusable Vapi Custom Credential for X-OrderNexa-Voice-Secret, without a Bearer prefix. Never embed secrets in prompts, screenshots or exported JSON.",
+  "public_https_required": true,
   "tools": [
     {
       "name": "ordernexa_status_lookup",
-      "method": "GET",
-      "path_template": "/api/v1/automation/voice/status/{transaction_public_id}",
-      "headers": {
-        "X-OrderNexa-Voice-Secret": "<configure-in-vapi-secret-store>"
-      },
-      "input": {
-        "transaction_public_id": "TXN-YYYY-NNNNNN"
-      },
-      "allowed_output": [
-        "found",
-        "safe_status",
-        "notice"
-      ],
-      "security_rule": "This endpoint intentionally never returns customer identity, prices, delivery details, payment data, or write authority. Caller identity must be verified outside this endpoint before disclosing sensitive order information."
+      "method": "POST",
+      "path": "/api/v1/voice/studio/status-lookup",
+      "headers": {"X-OrderNexa-Voice-Secret": "<configure-in-vapi-secret-store>"},
+      "body_schema": {"transaction_public_id": "TXN-YYYY-NNNNNN"},
+      "allowed_output": ["transaction_public_id", "found", "safe_status", "notice"],
+      "security_rule": "Backend normalizes spacing but NEVER invents missing digits. Requires exact 4-digit year and 6-digit suffix. Coarse status only; no identity or pricing disclosed."
     },
     {
-      "name": "ordernexa_change_request",
+      "name": "ordernexa_confirmed_action_request",
       "method": "POST",
-      "path": "/api/v1/automation/voice/change-request",
-      "headers": {
-        "Content-Type": "application/json",
-        "X-OrderNexa-Voice-Secret": "<configure-in-vapi-secret-store>"
-      },
+      "path": "/api/v1/voice/studio/action-request",
+      "headers": {"X-OrderNexa-Voice-Secret": "<configure-in-vapi-secret-store>"},
       "body_schema": {
+        "call_id": "<Vapi trusted call.id, static body field>",
         "transaction_public_id": "TXN-YYYY-NNNNNN",
-        "event_id": "provider-unique-event-id",
-        "call_id": "provider-call-id",
         "request_type": "CALLBACK|DELIVERY_CHANGE|QUANTITY_CHANGE|GENERAL_QUERY",
-        "request_note": "Short caller request; never include card/bank credentials."
+        "request_note": "Caller-approved short note; do not include payment credentials",
+        "caller_confirmed": "boolean, must be true only after caller consent"
       },
-      "result_semantics": "Creates a PENDING_VERIFICATION review request only. It never modifies Odoo or approves a business change."
+      "result_semantics": "Creates a pending human verification review; never changes an order or approves an action."
+    },
+    {
+      "name": "ordernexa_reception_availability",
+      "method": "GET",
+      "path": "/api/v1/voice/studio/availability",
+      "headers": {"X-OrderNexa-Voice-Secret": "<configure-in-vapi-secret-store>"},
+      "allowed_output": ["timezone", "slots", "notice"],
+      "result_semantics": "Read-only availability from internal OrderNexa calendar."
+    },
+    {
+      "name": "ordernexa_reception_book",
+      "method": "POST",
+      "path": "/api/v1/voice/studio/book",
+      "headers": {"X-OrderNexa-Voice-Secret": "<configure-in-vapi-secret-store>"},
+      "body_schema": {
+        "call_id": "<Vapi trusted call.id, static body field>",
+        "booking_key": "<same trusted call.id, static body field>",
+        "start_at": "<exact time-with-offset returned by availability>",
+        "caller_alias": "<test alias>",
+        "caller_phone_last4": "<exactly 4 digits>",
+        "customer_confirmed": "boolean, must be true only after explicit caller consent"
+      },
+      "result_semantics": "Internal OrderNexa booking only. Verify booked=true. Max one booking per call; no external calendar or emails."
     }
   ],
+  "legacy_compatibility": {
+    "status_get": "/api/v1/automation/voice/status/{public_id}",
+    "change_request_post": "/api/v1/automation/voice/change-request"
+  },
   "forbidden_voice_actions": [
-    "direct ERP modification",
-    "price override",
-    "credit override",
-    "approval grant",
-    "bank/payment destination change",
-    "refund execution",
+    "direct ERP modification", "price override", "credit override",
+    "approval grant", "bank/payment destination change", "refund execution",
     "payment credential collection"
-  ],
-  "vapi_tool_type": "apiRequest",
-  "credential_strategy": "Use a reusable Vapi Custom Credential for X-OrderNexa-Voice-Secret. Never embed the secret in prompts, tool descriptions, exported JSON, screenshots or source control.",
-  "public_https_required": true
+  ]
 }

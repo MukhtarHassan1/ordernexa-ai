@@ -252,7 +252,8 @@ def test_vapi_reference_contracts_match_order_nexa_routes_and_safe_actions():
         assert tool["headers"].get("X-OrderNexa-Voice-Secret")
 
     assert {tool["name"] for tool in contract["tools"]} == {
-        "ordernexa_status_lookup", "ordernexa_change_request"
+        "ordernexa_status_lookup", "ordernexa_confirmed_action_request",
+        "ordernexa_reception_availability", "ordernexa_reception_book",
     }
     assert "direct ERP modification" in contract["forbidden_voice_actions"]
 

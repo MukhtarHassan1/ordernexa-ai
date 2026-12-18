@@ -442,11 +442,16 @@ async def voice_change(data: VoiceChangeIn,
 async def voice_requests(principal: DemoPrincipal = Depends(require_operator),
                          db: AsyncSession = Depends(get_db)):
     _need_role(principal, 'OPERATIONS_MANAGER', 'ADMIN', 'SALES_MANAGER')
-    rows = (await db.execute(select(VoiceChangeRequest).order_by(VoiceChangeRequest.created_at.desc()).limit(100))).scalars().all()
+    # Surface the public reference in the authorized review console. Previously
+    # operators only saw an internal UUID, making live voice proof hard to audit.
+    result = (await db.execute(select(VoiceChangeRequest, Transaction.public_id)
+               .join(Transaction, VoiceChangeRequest.transaction_id == Transaction.id)
+               .order_by(VoiceChangeRequest.created_at.desc()).limit(100))).all()
     return {'items': [{'id': str(row.id), 'transaction_id': str(row.transaction_id),
+                       'transaction_public_id': public_id,
                        'request_type': row.request_type, 'request_note': row.request_note,
                        'status': row.status, 'created_at': row.created_at.isoformat()}
-                      for row in rows]}
+                      for row, public_id in result]}
 
 
 @router.post('/voice/requests/{request_id}/decision')
